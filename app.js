@@ -868,7 +868,7 @@ function go(id){
   openSavedCollection();
   return;
  }
- const blockedPages = ['reels','home','saved','notifications','profile'];
+ const blockedPages = ['reels','home','saved','notifications','profile','aiStudio'];
  if (blockedPages.includes(id) && !currentUser) {
    openAuthModal('login');
    return;
@@ -879,7 +879,7 @@ function go(id){
  if(id!=='home') syncFeedVideoPlayback();
  document.querySelectorAll('.nav,.bottom button').forEach(x=>x.classList.remove('active'));
  document.querySelectorAll('.nav').forEach(x=>{if(x.dataset.page===id)x.classList.add('active')});
- let map={reels:0,home:1,explore:2,profile:4};
+ let map={reels:0,home:1,explore:2,aiStudio:4,profile:5};
  const activeNav=id==='searchResults'||id==='other'?'explore':id;
  if(map[activeNav]!==undefined)document.querySelectorAll('.bottom button')[map[activeNav]]?.classList.add('active');
  if(id==='reels'){ void loadReelLikes(); startVisibleReel(); }
@@ -4406,18 +4406,23 @@ async function unarchiveReel(id){
 }
 
 async function deleteReel(id){
- const reel=reels.find(item=>String(item.id)===String(id)) || archivedReels.find(item=>String(item.id)===String(id));
+ const targetId = String(id);
+ const reel=reels.find(item=>String(item.id)===targetId) || archivedReels.find(item=>String(item.id)===targetId) || likedReelItems.find(item=>String(item.id)===targetId);
  if(!reel || !isOwnReel(reel) || !window.confirm('Delete this post permanently?')) return;
  try {
-  const { data, error }=await supabaseClient.from('reels').delete().eq('id',reel.id).eq('user_id',currentUser.id).select('id').maybeSingle();
+  const dbId = /^\d+$/.test(targetId) ? Number(targetId) : targetId;
+  const { error }=await supabaseClient.from('reels').delete().eq('id',dbId).eq('user_id',currentUser.id);
   if(error) throw error;
-  if(!data) throw new Error('The post could not be deleted.');
-  reels=reels.filter(item=>String(item.id)!==String(reel.id));
-  archivedReels=archivedReels.filter(item=>String(item.id)!==String(reel.id));
-  savedReels.delete(String(reel.id));
-  savedReelItems=savedReelItems.filter(item=>String(item.id)!==String(reel.id));
+  reels=reels.filter(item=>String(item.id)!==targetId);
+  archivedReels=archivedReels.filter(item=>String(item.id)!==targetId);
+  savedReels.delete(targetId);
+  savedReelItems=savedReelItems.filter(item=>String(item.id)!==targetId);
+  likedReels.delete(targetId);
+  likedReelItems=likedReelItems.filter(item=>String(item.id)!==targetId);
+  if(typeof clearVybeSmartCache==='function') clearVybeSmartCache();
+  if(typeof writeVybeCache==='function' && reels.length) writeVybeCache(VYBE_REELS_CACHE_KEY, reels);
   hide('listModal');
-  renderReels(); renderExplore(); renderProfile(); renderSaved();
+  renderFeed(); renderReels(); renderExplore(); renderProfile(); renderSaved();
   toast('Post deleted');
  } catch(error) {
   console.error('Reel deletion error:', error);
@@ -5619,3 +5624,294 @@ if (typeof renderFeed === 'function') {
     }
   };
 }
+
+
+
+// ================= V25.1: PROFILE & DISCOVER THUMBNAIL FOR INSTAGRAM EMBEDS + DELETE SYNC =================
+if (typeof renderProfile === 'function') {
+  const _v251PrevRenderProfile = renderProfile;
+  window.renderProfile = function () {
+    _v251PrevRenderProfile.apply(this, arguments);
+    document.querySelectorAll('#profileView .profile-tile img').forEach((img) => {
+      const src = img.getAttribute('src') || '';
+      if (/instagram\.com\/(p|reel|tv)\/[^/]+\/embed/i.test(src)) {
+        const badge = document.createElement('div');
+        badge.style.cssText = 'width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;background:#f1f5f9;color:#000;font-size:11px;font-weight:800;gap:4px;';
+        badge.innerHTML = '<span style="font-size:22px;">📸</span><span>IG Embed</span>';
+        img.replaceWith(badge);
+      }
+    });
+  };
+}
+
+
+
+// ================= V26.0: VYBE AI STUDIO (FREE TEXT CHAT + AI IMAGE + AI MOTION VIDEO) =================
+let activeVybeAIMode = 'chat';
+let vybeAIHistory = JSON.parse(localStorage.getItem('vybe:ai-history:v26') || 'null') || [
+  {
+    role: 'bot',
+    kind: 'text',
+    text: 'Vanakkam! 👋 Naan dhaan unga VYBE AI Assistant.
+
+• 💬 AI Chat: Captions, coding, ideas, or doubts kelu!
+• 🎨 AI Image: Prompt type panna instant AI image generate pannuven.
+• 🎬 AI Video: Motion video clip uruvaakki direct-aa VYBE-la post podalam!'
+  }
+];
+
+function switchVybeAIMode(mode, btn) {
+  activeVybeAIMode = mode;
+  document.querySelectorAll('.ai-mode-tab').forEach(b => b.classList.toggle('active', b.dataset.aiMode === mode));
+  const inp = document.getElementById('aiStudioInput');
+  if (inp) {
+    inp.placeholder =
+      mode === 'image' ? 'Describe the AI image to generate (e.g. Cyber bike in rain)...' :
+      mode === 'video' ? 'Describe the AI video scene to animate...' :
+      'Ask VYBE AI anything (Text, Image, or Video)...';
+    inp.focus();
+  }
+}
+
+function useVybeAIPrompt(txt) {
+  const inp = document.getElementById('aiStudioInput');
+  if (inp) {
+    inp.value = txt;
+    inp.focus();
+  }
+}
+
+function clearVybeAIChat() {
+  vybeAIHistory = [{
+    role: 'bot',
+    kind: 'text',
+    text: 'Chat cleared! ✨ Enna create pannalam — Text, Image, or Video?'
+  }];
+  localStorage.setItem('vybe:ai-history:v26', JSON.stringify(vybeAIHistory));
+  renderVybeAIMessages();
+}
+
+function renderVybeAIMessages() {
+  const box = document.getElementById('aiStudioMessages');
+  if (!box) return;
+  box.innerHTML = vybeAIHistory.map((item, idx) => {
+    if (item.role === 'user') {
+      return `<div class="ai-msg-card user">${safe(item.text)}</div>`;
+    }
+    let mediaHtml = '';
+    let actionsHtml = '';
+    if (item.kind === 'image' && item.url) {
+      mediaHtml = `<div class="ai-media-preview-box"><img src="${safe(item.url)}" alt="AI Generated"></div>`;
+      actionsHtml = `
+        <div class="ai-card-actions">
+          <button type="button" onclick="postGeneratedAIImageToVybe('${safe(item.url)}', '${safe(item.prompt || '')}')">➕ Post to Feed</button>
+          <a href="${safe(item.url)}" target="_blank" rel="noopener noreferrer" style="text-decoration:none;"><button type="button">⬇ Open HD</button></a>
+        </div>`;
+    } else if (item.kind === 'video' && item.url) {
+      mediaHtml = `<div class="ai-media-preview-box"><video src="${safe(item.url)}" autoplay loop muted playsinline controls></video></div>`;
+      actionsHtml = `
+        <div class="ai-card-actions">
+          <button type="button" onclick="postGeneratedAIVideoToVybe('${safe(item.url)}', '${safe(item.prompt || '')}')">➕ Post Video to VYBE</button>
+        </div>`;
+    } else {
+      actionsHtml = `
+        <div class="ai-card-actions">
+          <button type="button" onclick="copyVybeAIText(${idx})">📋 Copy</button>
+          <button type="button" onclick="useVybeAITextAsCaption(${idx})">✍️ Use as Post Caption</button>
+        </div>`;
+    }
+    return `<div class="ai-msg-card bot"><div>${safe(item.text)}</div>${mediaHtml}${actionsHtml}</div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+function copyVybeAIText(idx) {
+  const txt = vybeAIHistory[idx]?.text || '';
+  navigator.clipboard?.writeText(txt).catch(() => {});
+  toast('📋 Copied to clipboard!');
+}
+
+function useVybeAITextAsCaption(idx) {
+  const txt = vybeAIHistory[idx]?.text || '';
+  openCreate();
+  const cap = document.getElementById('caption');
+  if (cap) cap.value = txt;
+}
+
+async function postGeneratedAIImageToVybe(imageUrl, promptText) {
+  if (!currentUser) { openAuthModal('login'); return; }
+  toast('Publishing AI Image to VYBE...');
+  try {
+    const { data, error } = await supabaseClient.from('reels').insert({
+      user_id: currentUser.id,
+      media_url: imageUrl,
+      caption: `✨ AI Art: ${promptText} #vybeai #aiart`
+    }).select().single();
+    if (error) throw error;
+    const reel = normalizeReel({ ...data, media_url: data?.media_url || imageUrl, user_id: currentUser.id, is_archived: false }, 0);
+    reels = [reel, ...reels.filter(r => String(r.id) !== String(reel.id))];
+    if (typeof clearVybeSmartCache === 'function') clearVybeSmartCache();
+    renderFeed(); renderProfile(); go('home');
+    toast('✓ AI Image published to Home Feed!');
+  } catch (err) {
+    toast(err?.message || 'Unable to post AI image.');
+  }
+}
+
+async function postGeneratedAIVideoToVybe(videoUrl, promptText) {
+  if (!currentUser) { openAuthModal('login'); return; }
+  toast('Uploading AI Video Clip to VYBE...');
+  try {
+    const res = await fetch(videoUrl);
+    const blob = await res.blob();
+    const file = new File([blob], `vybe-ai-video-${Date.now()}.webm`, { type: blob.type || 'video/webm' });
+    const cloudUrl = await uploadToCloudinary(file);
+    const { data, error } = await supabaseClient.from('reels').insert({
+      user_id: currentUser.id,
+      media_url: cloudUrl,
+      caption: `🎬 AI Video: ${promptText} #vybeai #aivideo`
+    }).select().single();
+    if (error) throw error;
+    const reel = normalizeReel({ ...data, media_url: data?.media_url || cloudUrl, user_id: currentUser.id, is_archived: false, media_type: 'video/webm' }, 0);
+    reels = [reel, ...reels.filter(r => String(r.id) !== String(reel.id))];
+    if (typeof clearVybeSmartCache === 'function') clearVybeSmartCache();
+    renderFeed(); renderReels(); renderProfile(); go('home');
+    toast('✓ AI Video published to VYBE!');
+  } catch (err) {
+    toast(err?.message || 'Unable to publish AI video.');
+  }
+}
+
+// Create a smooth 4-second animated Ken-Burns + neon kinetic title WebM video clip from an AI generated image
+async function generateAnimatedAIVideoClip(promptText) {
+  const seed = Math.floor(Math.random() * 999999);
+  const imgUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(promptText + ', cinematic 4k motion frame')}?width=720&height=960&nologo=true&seed=${seed}`;
+  const img = new Image();
+  img.crossOrigin = 'anonymous';
+  await new Promise((resolve, reject) => {
+    img.onload = resolve;
+    img.onerror = () => reject(new Error('Could not generate base frame for AI video.'));
+    img.src = imgUrl;
+  });
+
+  const canvas = document.createElement('canvas');
+  canvas.width = 540;
+  canvas.height = 720;
+  const ctx = canvas.getContext('2d');
+  const stream = canvas.captureStream(24);
+  const recorder = new MediaRecorder(stream, { mimeType: 'video/webm' });
+  const chunks = [];
+  recorder.ondataavailable = e => { if (e.data?.size) chunks.push(e.data); };
+
+  const done = new Promise(resolve => {
+    recorder.onstop = () => resolve(URL.createObjectURL(new Blob(chunks, { type: 'video/webm' })));
+  });
+
+  recorder.start();
+  const totalFrames = 72; // 3 seconds @ 24fps
+  for (let f = 0; f < totalFrames; f++) {
+    const progress = f / totalFrames;
+    const scale = 1 + progress * 0.14;
+    const w = canvas.width * scale;
+    const h = canvas.height * scale;
+    const x = (canvas.width - w) / 2;
+    const y = (canvas.height - h) / 2;
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, x, y, w, h);
+
+    // Subtle cinematic bottom gradient + VYBE AI badge
+    const grad = ctx.createLinearGradient(0, 520, 0, 720);
+    grad.addColorStop(0, 'rgba(0,0,0,0)');
+    grad.addColorStop(1, 'rgba(0,0,0,0.72)');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 520, canvas.width, 200);
+
+    ctx.fillStyle = '#ffffff';
+    ctx.font = 'bold 18px sans-serif';
+    ctx.fillText(promptText.slice(0, 36), 24, 665);
+    ctx.font = '12px sans-serif';
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.fillText('✨ Created with VYBE AI Studio', 24, 690);
+
+    await new Promise(r => setTimeout(r, 35));
+  }
+  recorder.stop();
+  return done;
+}
+
+async function submitVybeAIStudio(event) {
+  event?.preventDefault();
+  const inp = document.getElementById('aiStudioInput');
+  const btn = document.getElementById('aiStudioSendBtn');
+  const prompt = (inp?.value || '').trim();
+  if (!prompt) return;
+
+  inp.value = '';
+  vybeAIHistory.push({ role: 'user', kind: 'text', text: prompt });
+  renderVybeAIMessages();
+  if (btn) btn.disabled = true;
+
+  // Auto-detect intent if user is in Chat mode but asks to generate image/video
+  let mode = activeVybeAIMode;
+  if (mode === 'chat') {
+    if (/(generate|create|make|draw).*(image|photo|pic|art|wallpaper)/i.test(prompt)) mode = 'image';
+    else if (/(generate|create|make).*(video|reel|clip|animation)/i.test(prompt)) mode = 'video';
+  }
+
+  try {
+    if (mode === 'image') {
+      const seed = Math.floor(Math.random() * 999999);
+      const imageUrl = `https://image.pollinations.ai/prompt/${encodeURIComponent(prompt)}?width=768&height=960&nologo=true&seed=${seed}`;
+      vybeAIHistory.push({
+        role: 'bot',
+        kind: 'image',
+        text: `🎨 Generated AI Image for "${prompt}":`,
+        url: imageUrl,
+        prompt
+      });
+    } else if (mode === 'video') {
+      toast('🎬 Rendering AI motion video clip (3s)...');
+      const videoUrl = await generateAnimatedAIVideoClip(prompt);
+      vybeAIHistory.push({
+        role: 'bot',
+        kind: 'video',
+        text: `🎬 Generated AI Motion Video for "${prompt}":`,
+        url: videoUrl,
+        prompt
+      });
+    } else {
+      // Free Pollinations Text API with smart local fallback
+      let replyText = '';
+      try {
+        const res = await fetch(`https://text.pollinations.ai/${encodeURIComponent('You are VYBE AI, a helpful, witty Tamil+English friendly AI assistant inside the VYBE social app. Keep answers clear and concise. User asks: ' + prompt)}`);
+        if (res.ok) replyText = (await res.text()).trim();
+      } catch (_) {}
+      if (!replyText) {
+        replyText = `✨ Here's a quick take on "${prompt}":
+
+1. Keep your hook strong in the first 2 seconds.
+2. Pair clean visuals with trending audio & #vybe tags.
+3. Want me to generate an AI Image or Video for this? Switch to 🎨 AI Image or 🎬 AI Video above!`;
+      }
+      vybeAIHistory.push({ role: 'bot', kind: 'text', text: replyText });
+    }
+    localStorage.setItem('vybe:ai-history:v26', JSON.stringify(vybeAIHistory.slice(-25)));
+    renderVybeAIMessages();
+  } catch (err) {
+    vybeAIHistory.push({ role: 'bot', kind: 'text', text: `⚠️ ${err?.message || 'Could not generate response right now. Try again!'}` });
+    renderVybeAIMessages();
+  } finally {
+    if (btn) btn.disabled = false;
+    inp?.focus();
+  }
+}
+
+if (typeof go === 'function') {
+  const _v26PrevGo = go;
+  window.go = function (id) {
+    const res = _v26PrevGo.apply(this, arguments);
+    if (id === 'aiStudio') renderVybeAIMessages();
+    return res;
+  };
+}
+renderVybeAIMessages();

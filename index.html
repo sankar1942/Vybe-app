@@ -45,6 +45,7 @@
  <button class="nav active" data-page="reels" onclick="go('reels')">▷ Reels</button>
  <button class="nav" data-page="home" onclick="go('home')">⌂ Home Feed</button>
  <button class="nav" data-page="explore" onclick="go('explore')">⌕ Discover</button>
+ <button class="nav" data-page="aiStudio" onclick="go('aiStudio')">✨ AI Studio</button>
  <button class="nav" data-page="messages" onclick="go('messages')">▢ Messages</button>
  <button class="nav" onclick="openCreate()">＋ Create</button>
  <button class="nav" data-page="notifications" onclick="openActivityDrawer()">♧ Notifications</button>
@@ -167,6 +168,37 @@
 <section id="other" class="page"><div id="otherView"></div></section>
 <section id="saved" class="page"><h2 class="heading">Saved Collections</h2><div id="savedGrid" class="grid"></div></section>
 <section id="notifications" class="page"><h2 class="heading">Activity</h2><div id="notificationList" class="chatbox glass"></div></section>
+
+<section id="aiStudio" class="page">
+  <div class="ai-studio-header">
+    <div>
+      <h2 class="heading" style="margin:0;">✨ VYBE AI Studio</h2>
+      <p class="subheading" style="margin-top:2px;">Ask anything, generate AI images, or create motion video clips — 100% free</p>
+    </div>
+    <button type="button" class="secondary" style="padding:7px 12px;font-size:11px;border-radius:999px;" onclick="clearVybeAIChat()">Clear</button>
+  </div>
+
+  <div class="ai-mode-switcher" role="tablist" aria-label="AI Studio Mode">
+    <button type="button" class="ai-mode-tab active" data-ai-mode="chat" onclick="switchVybeAIMode('chat', this)">💬 AI Chat</button>
+    <button type="button" class="ai-mode-tab" data-ai-mode="image" onclick="switchVybeAIMode('image', this)">🎨 AI Image</button>
+    <button type="button" class="ai-mode-tab" data-ai-mode="video" onclick="switchVybeAIMode('video', this)">🎬 AI Video</button>
+  </div>
+
+  <div class="ai-quick-prompts" id="aiQuickPrompts">
+    <button type="button" class="qv-chip" onclick="useVybeAIPrompt('Write a viral Tamil + English caption for my bike ride photo')">🏍️ Viral Caption</button>
+    <button type="button" class="qv-chip" onclick="useVybeAIPrompt('Give me 5 trending reel ideas for VYBE')">💡 Reel Ideas</button>
+    <button type="button" class="qv-chip" onclick="switchVybeAIMode('image');useVybeAIPrompt('Minimalist white and black futuristic sports bike in studio lighting, 8k')">🎨 Gen Bike Art</button>
+    <button type="button" class="qv-chip" onclick="switchVybeAIMode('video');useVybeAIPrompt('Cinematic neon cyber city night drive timelapse')">🎬 Gen Video Clip</button>
+  </div>
+
+  <div id="aiStudioMessages" class="ai-studio-feed" aria-live="polite"></div>
+
+  <form class="ai-studio-composer" onsubmit="submitVybeAIStudio(event)">
+    <input id="aiStudioInput" type="text" maxlength="1000" autocomplete="off" placeholder="Ask VYBE AI anything (Text, Image, or Video prompt)...">
+    <button id="aiStudioSendBtn" type="submit" class="primary" style="padding:10px 18px;border-radius:999px;">Send</button>
+  </form>
+</section>
+
 <section id="settings" class="page">
  <h2 class="heading">Settings</h2>
  <div class="chatbox glass">
@@ -310,6 +342,7 @@
  <button type="button" onclick="go('home')" aria-label="Home"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M2.25 12l8.954-8.955c.44-.439 1.152-.439 1.591 0L21.75 12M4.5 9.75v10.125c0 .621.504 1.125 1.125 1.125H9.75v-4.875c0-.621.504-1.125 1.125-1.125h2.25c.621 0 1.125.504 1.125 1.125V21h4.125c.621 0 1.125-.504 1.125-1.125V9.75M8.25 21h8.25"/></svg><span>Home</span></button>
  <button type="button" onclick="go('explore')" aria-label="Discover"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M12 21a9 9 0 100-18 9 9 0 000 18zm3.5-12.5l-2 5-5 2 2-5 5-2z"/></svg><span>Discover</span></button>
  <button type="button" onclick="openCreate()" aria-label="Create"><svg viewBox="0 0 24 24" aria-hidden="true"><path stroke-linecap="round" d="M12 4.5v15m7.5-7.5h-15"/></svg><span>Create</span></button>
+ <button type="button" onclick="go('aiStudio')" aria-label="AI Studio"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path stroke-linecap="round" stroke-linejoin="round" d="M9.813 15.904L9 18.75l-.813-2.846a4.5 4.5 0 00-3.09-3.09L2.25 12l2.846-.813a4.5 4.5 0 003.09-3.09L9 5.25l.813 2.846a4.5 4.5 0 003.09 3.09L15.75 12l-2.846.813a4.5 4.5 0 00-3.09 3.09zM18.259 8.715L18 9.75l-.259-1.035a3.375 3.375 0 00-2.455-2.456L14.25 6l1.036-.259a3.375 3.375 0 002.455-2.456L18 2.25l.259 1.035a3.375 3.375 0 002.456 2.456L21.75 6l-1.035.259a3.375 3.375 0 00-2.456 2.456z"/></svg><span>AI</span></button>
  <button type="button" onclick="go('profile')" aria-label="Profile"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M15.75 6a3.75 3.75 0 11-7.5 0 3.75 3.75 0 017.5 0zM4.501 20.118a7.5 7.5 0 0114.998 0A17.933 17.933 0 0112 21.75c-2.676 0-5.216-.584-7.499-1.632z"/></svg><span>Profile</span></button>
  <button type="button" onclick="openDMDrawer()" aria-label="Messages"><svg class="w-5 h-5" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M8.625 12a.375.375 0 11-.75 0 .375.375 0 01.75 0zm4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zm4.125 0a.375.375 0 11-.75 0 .375.375 0 01.75 0zM2.25 12c0-4.97 4.365-9 9.75-9s9.75 4.03 9.75 9-4.365 9-9.75 9c-1.56 0-3.035-.339-4.345-.942L3 21l1.242-3.93A8.645 8.645 0 012.25 12z"/></svg><span>Messages</span></button>
 </nav>
@@ -516,7 +549,7 @@
   <div class="settings-handle"></div>
   <header class="settings-header"><button id="settingsBackButton" class="settings-close" type="button" aria-label="Back to settings" onclick="showSettingsHome()" style="display:none">←</button><h2 id="settingsSheetTitle">Settings</h2><button class="settings-close" type="button" aria-label="Close settings" onclick="closeSettingsSheet()">✕</button></header>
   <div id="settingsHome">
-   <div class="settings-version">VYBE v25.0 (Instagram Reel/Post Link Embed + Zero-Cost Native Sponsored Ad Monetization)</div>
+   <div class="settings-version">VYBE v26.0 (AI Studio Tab: Text Chat, Image Generation & Motion Video Studio)</div>
    <div class="settings-menu">
     <button type="button" style="border-color:#38bdf8;background:linear-gradient(135deg,rgba(14,165,233,0.18),rgba(168,85,247,0.18));" onclick="showSettingsSubview('futures')">✨ Futures (Feature Controls) <span>ON / OFF ›</span></button>
     <button type="button" onclick="openSponsorAdManager()">💰 Sponsored Ads Manager <span>Monetize ›</span></button>
