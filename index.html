@@ -34,6 +34,12 @@
     <span id="vybeSplashStatus" class="vybe-splash-status">Preparing your vibe...</span>
   </div>
 </div>
+<script>
+setTimeout(function(){
+  var s = document.getElementById('vybeSplashScreen');
+  if (s) { s.style.opacity = '0'; s.style.visibility = 'hidden'; s.style.pointerEvents = 'none'; setTimeout(function(){ if(s.parentNode) s.parentNode.removeChild(s); }, 450); }
+}, 2200);
+</script>
 <div id="liveTopNotifPopup" class="live-top-notif-popup" hidden onclick="this.hidden=true;openActivityDrawer()">
   <span class="live-notif-dot"></span>
   <div id="liveTopNotifText" style="flex:1;min-width:0;font-size:12px;font-weight:700;">New notification</div>
@@ -549,7 +555,7 @@
   <div class="settings-handle"></div>
   <header class="settings-header"><button id="settingsBackButton" class="settings-close" type="button" aria-label="Back to settings" onclick="showSettingsHome()" style="display:none">←</button><h2 id="settingsSheetTitle">Settings</h2><button class="settings-close" type="button" aria-label="Close settings" onclick="closeSettingsSheet()">✕</button></header>
   <div id="settingsHome">
-   <div class="settings-version">VYBE v26.0 (AI Studio Tab: Text Chat, Image Generation & Motion Video Studio)</div>
+   <div class="settings-version">VYBE v26.1 (Fixed Loading Screen + AI Studio Tab)</div>
    <div class="settings-menu">
     <button type="button" style="border-color:#38bdf8;background:linear-gradient(135deg,rgba(14,165,233,0.18),rgba(168,85,247,0.18));" onclick="showSettingsSubview('futures')">✨ Futures (Feature Controls) <span>ON / OFF ›</span></button>
     <button type="button" onclick="openSponsorAdManager()">💰 Sponsored Ads Manager <span>Monetize ›</span></button>

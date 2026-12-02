@@ -5652,11 +5652,7 @@ let vybeAIHistory = JSON.parse(localStorage.getItem('vybe:ai-history:v26') || 'n
   {
     role: 'bot',
     kind: 'text',
-    text: 'Vanakkam! 👋 Naan dhaan unga VYBE AI Assistant.
-
-• 💬 AI Chat: Captions, coding, ideas, or doubts kelu!
-• 🎨 AI Image: Prompt type panna instant AI image generate pannuven.
-• 🎬 AI Video: Motion video clip uruvaakki direct-aa VYBE-la post podalam!'
+    text: 'Vanakkam! 👋 Naan dhaan unga VYBE AI Assistant.\n\n• 💬 AI Chat: Captions, coding, ideas, or doubts kelu!\n• 🎨 AI Image: Prompt type panna instant AI image generate pannuven.\n• 🎬 AI Video: Motion video clip uruvaakki direct-aa VYBE-la post podalam!'
   }
 ];
 
